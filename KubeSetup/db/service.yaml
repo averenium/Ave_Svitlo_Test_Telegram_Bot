@@ -10,5 +10,5 @@ spec:
     - name: postgres
       port: 5432
       targetPort: 5432
-      nodePort: 30614
+      nodePort: 30784
   type: NodePort

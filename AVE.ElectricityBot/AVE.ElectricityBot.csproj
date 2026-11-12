@@ -20,7 +20,7 @@
   <ItemGroup>
     <PackageReference Include="EFCore.NamingConventions" Version="10.0.1" />
     <PackageReference Include="EntityFrameworkCore.ClickHouse" Version="3.0.3" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Cosmos" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -42,6 +42,10 @@
     <ProjectReference Include="..\AVE.ElectricityBot.YasnoApi\AVE.ElectricityBot.YasnoApi.csproj" />
     <ProjectReference Include="..\AVE.ElectricityBot.TelegramScraper\AVE.ElectricityBot.TelegramScraper.csproj" />
     <ProjectReference Include="..\AVE.ElectricityBot.Data\AVE.ElectricityBot.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AVE.ElectricityBot.Tests" />
   </ItemGroup>
 
 </Project>
