@@ -27,6 +27,8 @@ public class BotDataService : IBotDataService
         string status,
         string slotsJson,
         string groupName,
+        int? dsoId = null,
+        short? groupId = null,
         CancellationToken cancellationToken = default)
     {
         try
@@ -43,6 +45,8 @@ public class BotDataService : IBotDataService
                 Status = status,
                 SlotsJson = slotsJson,
                 GroupName = groupName,
+                DsoId = dsoId,
+                GroupId = groupId,
                 PartitionKey = scheduleDate.ToString("yyyy-MM") // Залишено для сумісності
             };
 
@@ -103,24 +107,20 @@ public class BotDataService : IBotDataService
         }
     }
 
-    public async Task<bool> ShouldSaveNewRecordAsync(CancellationToken cancellationToken = default)
+    public async Task<HashSet<string>> GetScheduleHistoryGroupsForCurrentHourAsync(CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var now = DateTime.UtcNow;
-            var currentHour = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0, DateTimeKind.Utc);
+        var now = DateTime.UtcNow;
+        var currentHour = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0, DateTimeKind.Utc);
 
-            // Для ClickHouse: перевіряємо чи є запис за поточну годину
-            var existingRecord = await _context.ScheduleHistory
-                .AnyAsync(h => h.RecordedAt == currentHour, cancellationToken);
+        // Перевірка окремо для кожної групи: раніше один запис будь-якої групи
+        // блокував збереження всіх інших до наступної години
+        var groups = await _context.ScheduleHistory
+            .Where(h => h.RecordedAt == currentHour)
+            .Select(h => h.GroupName)
+            .Distinct()
+            .ToListAsync(cancellationToken);
 
-            return !existingRecord; // true якщо запису ще немає
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "❌ Помилка при перевірці необхідності збереження");
-            return false;
-        }
+        return groups.ToHashSet(StringComparer.Ordinal);
     }
 
     public async Task<BotUser> GetOrCreateUserAsync(

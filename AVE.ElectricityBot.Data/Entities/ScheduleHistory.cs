@@ -9,6 +9,7 @@ namespace AVE.ElectricityBot.Data.Entities;
 [Index(nameof(RecordedAt), Name = "ix_schedule_history_recorded_at")]
 [Index(nameof(ScheduleDate), nameof(GroupName), Name = "ix_schedule_history_date_group")]
 [Index(nameof(GroupName), Name = "ix_schedule_history_group_name")]
+[Index(nameof(GroupId), nameof(ScheduleDate), nameof(RecordedAt), Name = "ix_schedule_history_group_date_recorded")]
 public class ScheduleHistory
 {
     /// <summary>
@@ -56,10 +57,20 @@ public class ScheduleHistory
     public string SlotsJson { get; set; } = string.Empty;
 
     /// <summary>
-    /// Група відключень (наприклад: "5.1")
+    /// Група відключень з DSO у назві (наприклад: "5.1 (ДТЕК)")
     /// </summary>
     [MaxLength(10)]
     public string GroupName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// ID оператора DSO (301 - ДТЕК, 303 - ЦЕК). null для старих записів, які не вдалося розібрати
+    /// </summary>
+    public int? DsoId { get; set; }
+
+    /// <summary>
+    /// Група (<see cref="OutageGroup"/>), для join'ів з фактичними даними
+    /// </summary>
+    public short? GroupId { get; set; }
 
     /// <summary>
     /// Partition key для Cosmos DB (за датою для ефективних запитів)

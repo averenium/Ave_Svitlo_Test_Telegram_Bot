@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <!-- xUnit v3 через Microsoft.Testing.Platform (див. global.json у корені): VSTest на .NET 10 SDK не підтримується -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
     <PackageReference Include="xunit.v3" Version="4.0.3" />
   </ItemGroup>
 

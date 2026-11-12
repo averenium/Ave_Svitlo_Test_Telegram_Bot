@@ -51,6 +51,9 @@ public class NotificationService : INotificationService
 
     public async Task CheckAndSendNotificationAsync(bool forceStartup, CancellationToken cancellationToken)
     {
+        // Історія розкладу для всіх груп обох DSO — незалежно від того, чи є на групу підписники
+        await SaveHourlyScheduleHistoryAsync(cancellationToken);
+
         try
         {
             // Отримуємо всіх активних користувачів з встановленою групою
@@ -157,12 +160,6 @@ public class NotificationService : INotificationService
         {
             _logger.LogWarning("Розклад для групи {Group} DSO={DsoId} не знайдено", $"{group}.{subgroup}", dsoId);
             return;
-        }
-
-        // Зберігаємо історію (раз на годину)
-        if (await _dataService.ShouldSaveNewRecordAsync(cancellationToken))
-        {
-            await SaveScheduleHistoryAsync(group, subgroup, dsoId, schedule, cancellationToken);
         }
 
         // Отримуємо або створюємо стан для групи
@@ -465,6 +462,66 @@ public class NotificationService : INotificationService
         }
     }
 
+    private static readonly int[] HistoryDsoIds = [301, 303];
+
+    /// <summary>
+    /// Раз на годину зберегти розклад (сьогодні й завтра) для кожної групи кожного DSO.
+    /// Дані беруться з того самого кешованого відповіді Yasno, тож додаткових запитів до API немає.
+    /// </summary>
+    private async Task SaveHourlyScheduleHistoryAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var alreadySaved = await _dataService.GetScheduleHistoryGroupsForCurrentHourAsync(cancellationToken);
+
+            foreach (var dsoId in HistoryDsoIds)
+            {
+                var allOutages = await _cacheService.GetPlannedOutagesAsync(dsoId, cancellationToken);
+                if (allOutages == null)
+                {
+                    _logger.LogWarning("Не вдалося отримати розклад для збереження історії DSO={DsoId}", dsoId);
+                    continue;
+                }
+
+                foreach (var (group, subgroup, schedule) in SelectGroupsForHistory(allOutages, dsoId, alreadySaved))
+                {
+                    await SaveScheduleHistoryAsync(group, subgroup, dsoId, schedule, cancellationToken);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "❌ Помилка при збереженні погодинної історії розкладу");
+        }
+    }
+
+    /// <summary>
+    /// Групи DSO, для яких ще немає запису історії за поточну годину. Некоректні ключі (не "X.Y") пропускаються.
+    /// </summary>
+    internal static List<(int Group, int Subgroup, GroupOutageSchedule Schedule)> SelectGroupsForHistory(
+        PlannedOutagesResponse allOutages,
+        int dsoId,
+        IReadOnlySet<string> alreadySaved)
+    {
+        var result = new List<(int, int, GroupOutageSchedule)>();
+        foreach (var (key, schedule) in allOutages.Groups.OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            var parts = key.Split('.');
+            if (parts.Length != 2 || !int.TryParse(parts[0], out var group) || !int.TryParse(parts[1], out var subgroup))
+                continue;
+
+            if (alreadySaved.Contains(HistoryGroupName(group, subgroup, dsoId)))
+                continue;
+
+            result.Add((group, subgroup, schedule));
+        }
+
+        return result;
+    }
+
+    internal static string HistoryGroupName(int group, int subgroup, int dsoId) =>
+        $"{group}.{subgroup} ({(dsoId == 301 ? "ДТЕК" : "ЦЕК")})";
+
     private async Task SaveScheduleHistoryAsync(
         int group,
         int subgroup,
@@ -501,15 +558,15 @@ public class NotificationService : INotificationService
         var slotsJson = System.Text.Json.JsonSerializer.Serialize(
             definiteSlots.Select(s => new { s.Start, s.End, Type = s.Type.ToString() }));
 
-        var dsoName = dsoId == 301 ? "ДТЕК" : "ЦЕК";
-
         await _dataService.SaveScheduleHistoryAsync(
             scheduleDate: schedule.Date,
             totalOutageMinutes: totalMinutes,
             outagePeriods: definiteSlots.Count,
             status: schedule.Status.ToString(),
             slotsJson: slotsJson,
-            groupName: $"{group}.{subgroup} ({dsoName})",
+            groupName: HistoryGroupName(group, subgroup, dsoId),
+            dsoId: dsoId,
+            groupId: OutageGroup.ComputeId(dsoId, group, subgroup),
             cancellationToken: cancellationToken);
     }
 }

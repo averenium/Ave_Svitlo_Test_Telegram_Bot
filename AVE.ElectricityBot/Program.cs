@@ -25,6 +25,9 @@ builder.Services.Configure<TelegramBotConfiguration>(
 builder.Services.Configure<YasnoAddressConfiguration>(
     builder.Configuration.GetSection("YasnoAddress"));
 
+builder.Services.Configure<LightMonitorConfiguration>(
+    builder.Configuration.GetSection("LightMonitor"));
+
 // Реєстрація Telegram Bot Client
 builder.Services.AddSingleton<ITelegramBotClient>(sp =>
 {

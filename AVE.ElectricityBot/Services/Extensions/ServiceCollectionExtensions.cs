@@ -22,6 +22,16 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ICallbackQueryHandler, CallbackQueryHandler>();
         services.AddSingleton<INotificationService, NotificationService>();
         services.AddSingleton<IChannelScraperService, ChannelScraperService>();
+        services.AddSingleton<ILightPointCollectorService, LightPointCollectorService>();
+        services.AddHttpClient(LightPointCollectorService.HttpClientName, client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("AVE.ElectricityBot/2.5");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            {
+                AutomaticDecompression = System.Net.DecompressionMethods.All,
+            });
         
         // Обробники команд
         services.AddTransient<ICommandHandler, HelpCommandHandler>();
@@ -44,6 +54,7 @@ public static class ServiceCollectionExtensions
         // Головний сервіс
         services.AddHostedService<TelegramMessageService>();
         services.AddHostedService<ChannelScraperBackgroundService>();
+        services.AddHostedService<LightPointCollectorBackgroundService>();
         
         return services;
     }

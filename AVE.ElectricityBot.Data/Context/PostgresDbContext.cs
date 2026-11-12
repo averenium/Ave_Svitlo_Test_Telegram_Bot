@@ -16,9 +16,35 @@ public class PostgresDbContext : DbContext
     public DbSet<BotUser> Users { get; set; }
     public DbSet<ChannelScrapingState> ChannelScrapingStates { get; set; }
 
+    /// <summary>
+    /// Точки моніторингу світла (svitlobot) з поточним станом
+    /// </summary>
+    public DbSet<LightPoint> LightPoints { get; set; }
+
+    /// <summary>
+    /// Історія змін стану точок моніторингу світла
+    /// </summary>
+    public DbSet<LightPointStatusChange> LightPointStatusChanges { get; set; }
+
+    /// <summary>
+    /// Довідник груп відключень (1.1–6.2 для ДТЕК і ЦЕК)
+    /// </summary>
+    public DbSet<OutageGroup> OutageGroups { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<OutageGroup>().HasData(OutageGroup.Seed());
+
+        // FK на довідник груп без навігаційних властивостей: ScheduleHistory спільна з Cosmos-контекстом,
+        // де довідника немає
+        modelBuilder.Entity<ScheduleHistory>()
+            .HasOne<OutageGroup>().WithMany().HasForeignKey(h => h.GroupId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<LightPoint>()
+            .HasOne<OutageGroup>().WithMany().HasForeignKey(p => p.GroupId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<LightPointStatusChange>()
+            .HasOne<OutageGroup>().WithMany().HasForeignKey(c => c.GroupId).OnDelete(DeleteBehavior.Restrict);
 
         // Налаштування BotUser owned entities як JSON (для автоматичного відстеження змін)
         modelBuilder.Entity<BotUser>(entity =>

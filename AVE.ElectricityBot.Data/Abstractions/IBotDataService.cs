@@ -17,6 +17,8 @@ public interface IBotDataService
         string status,
         string slotsJson,
         string groupName,
+        int? dsoId = null,
+        short? groupId = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -35,9 +37,9 @@ public interface IBotDataService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Перевірити чи потрібно зберігати новий запис (раз на годину)
+    /// Назви груп (формат "5.1 (ДТЕК)"), для яких історію розкладу вже збережено за поточну годину
     /// </summary>
-    Task<bool> ShouldSaveNewRecordAsync(CancellationToken cancellationToken = default);
+    Task<HashSet<string>> GetScheduleHistoryGroupsForCurrentHourAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Отримати або створити користувача
