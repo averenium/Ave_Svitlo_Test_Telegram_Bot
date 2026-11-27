@@ -108,7 +108,8 @@ public class TelegramMessageService : BackgroundService
     {
         var receiverOptions = new ReceiverOptions
         {
-            AllowedUpdates = new[] { UpdateType.Message, UpdateType.CallbackQuery }
+            // MyChatMember — Telegram повідомляє, що користувач заблокував (kicked) чи розблокував (member) бота
+            AllowedUpdates = new[] { UpdateType.Message, UpdateType.CallbackQuery, UpdateType.MyChatMember }
         };
 
         _botClient.StartReceiving(
@@ -118,6 +119,23 @@ public class TelegramMessageService : BackgroundService
             cancellationToken);
 
         _logger.LogInformation("Обробка команд активована");
+    }
+
+    /// <summary>
+    /// Стан доставки з оновлення my_chat_member у приватному чаті: false — заблокував бота (kicked),
+    /// true — розблокував (member). null — групові чати й інші переходи, які нас не стосуються
+    /// </summary>
+    internal static bool? BlockStateFromChatMember(ChatMemberUpdated update)
+    {
+        if (update.Chat.Type != ChatType.Private)
+            return null;
+
+        return update.NewChatMember.Status switch
+        {
+            ChatMemberStatus.Kicked => false,
+            ChatMemberStatus.Member => true,
+            _ => null,
+        };
     }
 
     private Task HandleErrorAsync(
@@ -134,6 +152,14 @@ public class TelegramMessageService : BackgroundService
         Update update,
         CancellationToken cancellationToken)
     {
+        // Користувач заблокував або розблокував бота в приватному чаті
+        if (update.MyChatMember is { } chatMember)
+        {
+            if (BlockStateFromChatMember(chatMember) is { } isActive)
+                await _dataService.SetUserActiveAsync(chatMember.Chat.Id, isActive, cancellationToken);
+            return;
+        }
+
         // Обробка callback запитів (натискання кнопок)
         if (update.CallbackQuery is { } callbackQuery)
         {

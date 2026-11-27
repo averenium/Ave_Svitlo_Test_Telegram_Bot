@@ -128,7 +128,7 @@ public class ChannelScraperService : IChannelScraperService
             // Обробляємо повідомлення у хронологічному порядку
             foreach (var (message, channelUsername) in sortedMessages)
             {
-                await ProcessMessageAsync(message, channelUsername, scrapingUsers, cancellationToken);
+                await ProcessMessageAsync(message, channelUsername, scrapingUsers, dataService, cancellationToken);
             }
 
             // Зберігаємо стан у БД для кожного каналу — за найпізніше опублікованим повідомленням,
@@ -189,6 +189,7 @@ public class ChannelScraperService : IChannelScraperService
         TelegramChannelMessage message,
         string channelUsername,
         List<BotUser> scrapingUsers,
+        IBotDataService dataService,
         CancellationToken cancellationToken)
     {
         try
@@ -291,6 +292,15 @@ public class ChannelScraperService : IChannelScraperService
                     forwardedCount++;
                     _logger.LogDebug("Повідомлення {MessageId} успішно переслано користувачу {UserId}",
                         message.MessageId, user.TelegramUserId);
+                }
+                catch (Exception ex) when (TelegramDeliveryErrors.IsUserUnreachable(ex))
+                {
+                    // Заблокував бота або видалив акаунт: більше не надсилаємо, доки не розблокує чи не напише
+                    _logger.LogInformation("Користувач {UserId} недоступний ({Reason}) — позначаємо неактивним",
+                        user.TelegramUserId, ex.Message);
+                    await dataService.SetUserActiveAsync(user.TelegramChatId, false, cancellationToken);
+                    // І не пробуємо його для решти постів цього проходу
+                    scrapingUsers.Remove(user);
                 }
                 catch (Exception ex)
                 {

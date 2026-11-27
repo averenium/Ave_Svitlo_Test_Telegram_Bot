@@ -199,6 +199,13 @@ public class NotificationService : INotificationService
                         reason, 
                         cancellationToken);
                 }
+                catch (Exception ex) when (TelegramDeliveryErrors.IsUserUnreachable(ex))
+                {
+                    // Заблокував бота або видалив акаунт: більше не надсилаємо, доки не розблокує чи не напише
+                    _logger.LogInformation("Користувач {UserId} недоступний ({Reason}) — позначаємо неактивним",
+                        user.TelegramUserId, ex.Message);
+                    await _dataService.SetUserActiveAsync(user.TelegramChatId, false, cancellationToken);
+                }
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "Помилка відправки користувачу {UserId}", user.TelegramUserId);

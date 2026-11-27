@@ -171,7 +171,14 @@ public class BotDataService : IBotDataService
                 // Оновлюємо існуючого
                 user.LastActiveAt = DateTime.UtcNow;
                 user.CommandsCount++;
-                
+
+                // Користувач щось написав чи натиснув — отже бот не заблокований (міг розблокувати)
+                if (!user.IsActive)
+                {
+                    user.IsActive = true;
+                    _logger.LogInformation("👤 Користувач {UserId} знову активний (написав боту)", telegramUserId);
+                }
+
                 // Оновлюємо дані якщо змінились
                 if (user.Username != username || user.FirstName != firstName || user.LastName != lastName)
                 {
@@ -190,6 +197,36 @@ public class BotDataService : IBotDataService
         {
             _logger.LogError(ex, "❌ Помилка при роботі з користувачем: {UserId}", telegramUserId);
             throw;
+        }
+    }
+
+    public async Task<bool> SetUserActiveAsync(
+        long telegramChatId,
+        bool isActive,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            // Для приватного чату id чату збігається з id користувача
+            var user = await _context.Users
+                .FirstOrDefaultAsync(u => u.TelegramChatId == telegramChatId || u.TelegramUserId == telegramChatId, cancellationToken);
+
+            if (user == null || user.IsActive == isActive)
+                return false;
+
+            user.IsActive = isActive;
+            await _context.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation(isActive
+                    ? "👤 Користувач {UserId} розблокував бота — розсилки відновлено"
+                    : "🚫 Користувач {UserId} заблокував бота — розсилки зупинено",
+                user.TelegramUserId);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Помилка при зміні активності користувача (чат {ChatId})", telegramChatId);
+            return false;
         }
     }
 

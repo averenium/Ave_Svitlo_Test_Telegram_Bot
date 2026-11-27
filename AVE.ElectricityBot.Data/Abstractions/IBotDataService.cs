@@ -53,6 +53,16 @@ public interface IBotDataService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Позначити користувача (за id приватного чату) активним чи ні — коли він блокує/розблоковує бота.
+    /// Неактивним розсилки не надсилаються; налаштування (група, провайдер) зберігаються.
+    /// Повертає true, якщо стан змінився.
+    /// </summary>
+    Task<bool> SetUserActiveAsync(
+        long telegramChatId,
+        bool isActive,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Оновити активність користувача
     /// </summary>
     Task UpdateUserActivityAsync(
