@@ -6,8 +6,9 @@ namespace AVE.ElectricityBot.Data.Entities;
 
 /// <summary>
 /// Довідник груп відключень. Id обчислюється детерміновано: dso_id*100 + група*10 + підгрупа
-/// (ДТЕК 5.1 = 30151, ЦЕК 5.2 = 30352), тож код отримує id без запиту до БД,
+/// (ДТЕК 5.1 = 30151, ДТЕК 18.1 = 30281, ЦЕК 5.2 = 30352), тож код отримує id без запиту до БД,
 /// а FK гарантує, що в даних немає неіснуючих груп.
+/// Діапазони провайдерів не перетинаються, поки ДТЕК має до 19 груп (максимум 30292 &lt; 30311).
 /// </summary>
 [Index(nameof(DsoId), nameof(Name), IsUnique = true, Name = "ix_outage_groups_dso_name")]
 public class OutageGroup
@@ -21,10 +22,18 @@ public class OutageGroup
     public static readonly int[] DsoIds = [DtekDsoId, CekDsoId];
 
     /// <summary>
-    /// Групи Дніпра (1.1–6.2)
+    /// ДТЕК з листопада 2026 має 18 груп (1.1–18.1); старі 1.2–6.2 лишаються в довіднику для історичних даних
     /// </summary>
-    public const int MaxGroup = 6;
+    public const int MaxDtekGroup = 18;
+
+    /// <summary>
+    /// ЦЕК — 6 груп по дві підгрупи (1.1–6.2)
+    /// </summary>
+    public const int MaxCekGroup = 6;
+
     public const int MaxSubgroup = 2;
+
+    public static int MaxGroupFor(int dsoId) => dsoId == DtekDsoId ? MaxDtekGroup : MaxCekGroup;
 
     [Key]
     [DatabaseGenerated(DatabaseGeneratedOption.None)]
@@ -48,7 +57,7 @@ public class OutageGroup
     /// </summary>
     public static short? ComputeId(int dsoId, int group, int subgroup)
     {
-        if (Array.IndexOf(DsoIds, dsoId) < 0 || group is < 1 or > MaxGroup || subgroup is < 1 or > MaxSubgroup)
+        if (Array.IndexOf(DsoIds, dsoId) < 0 || group < 1 || group > MaxGroupFor(dsoId) || subgroup is < 1 or > MaxSubgroup)
             return null;
         return (short)(dsoId * 100 + group * 10 + subgroup);
     }
@@ -76,15 +85,23 @@ public class OutageGroup
     /// <summary>
     /// Розібрати id назад на DSO і назву групи ("5.1")
     /// </summary>
-    public static (int DsoId, string Name) Decode(short id) => (id / 100, $"{id % 100 / 10}.{id % 10}");
+    /// <remarks>
+    /// Не id / 100: для груп від 10 «група·10» переходить через сотню (ДТЕК 10.1 = 30201, а не DSO 302)
+    /// </remarks>
+    public static (int DsoId, string Name) Decode(short id)
+    {
+        var dsoId = id >= CekDsoId * 100 ? CekDsoId : DtekDsoId;
+        var rest = id - dsoId * 100;
+        return (dsoId, $"{rest / 10}.{rest % 10}");
+    }
 
     /// <summary>
-    /// Вміст довідника: усі групи 1.1–6.2 для ДТЕК і ЦЕК
+    /// Вміст довідника: ДТЕК 1.1–18.2, ЦЕК 1.1–6.2
     /// </summary>
     public static IEnumerable<OutageGroup> Seed()
     {
         foreach (var dso in DsoIds)
-            for (short g = 1; g <= MaxGroup; g++)
+            for (short g = 1; g <= MaxGroupFor(dso); g++)
                 for (short s = 1; s <= MaxSubgroup; s++)
                     yield return new OutageGroup
                     {

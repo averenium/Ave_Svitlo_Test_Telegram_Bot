@@ -13,11 +13,6 @@ public interface IKeyboardService
     InlineKeyboardMarkup GetMainMenu();
 
     /// <summary>
-    /// Отримати меню вибору груп для команди /other
-    /// </summary>
-    InlineKeyboardMarkup GetGroupSelectionMenu();
-
-    /// <summary>
     /// Отримати меню повернення до головного
     /// </summary>
     InlineKeyboardMarkup GetBackToMainMenu();
@@ -26,11 +21,19 @@ public interface IKeyboardService
     /// Отримати меню з опціями для розкладу
     /// </summary>
     InlineKeyboardMarkup GetScheduleMenu();
-    InlineKeyboardMarkup GetMyGroupSelectionMenu();
     InlineKeyboardMarkup GetDsoSelectionMenu();
     InlineKeyboardMarkup GetDsoSelectionMenuForOther();
-    InlineKeyboardMarkup GetGroupSelectionMenuForDso(int dsoId);
-    InlineKeyboardMarkup GetGroupSelectionMenuForOther(int dsoId);
+
+    /// <summary>
+    /// Вибір своєї групи. <paramref name="groupKeys"/> — групи з актуального розкладу Yasno («10.1»);
+    /// null або порожньо — відома схема провайдера (ДТЕК 1.1–18.1, ЦЕК 1.1–6.2)
+    /// </summary>
+    InlineKeyboardMarkup GetGroupSelectionMenuForDso(int dsoId, IEnumerable<string>? groupKeys = null);
+
+    /// <summary>
+    /// Перегляд іншої групи; групи — як у <see cref="GetGroupSelectionMenuForDso"/>
+    /// </summary>
+    InlineKeyboardMarkup GetGroupSelectionMenuForOther(int dsoId, IEnumerable<string>? groupKeys = null);
     InlineKeyboardMarkup GetMyGroupMenuWithChange();
     InlineKeyboardMarkup GetSettingsKeyboard(bool channelScrapingEnabled);
 }

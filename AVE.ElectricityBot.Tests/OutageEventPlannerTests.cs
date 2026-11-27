@@ -11,7 +11,11 @@ public class OutageEventPlannerTests
     private const int Dtek = 301;
     private static readonly DateTime T0 = new(2026, 11, 12, 15, 30, 0, DateTimeKind.Utc);
 
-    private static readonly short[] DtekGroups = OutageGroup.Seed().Where(g => g.DsoId == Dtek).Select(g => g.Id).ToArray();
+    // 12 груп, як їх віддає Yasno (ДТЕК 1.1–12.1). Не весь довідник: у ньому ДТЕК 1.1–18.2 разом з історичними .2,
+    // а тести рахують частку «все місто» саме від груп, присутніх у стані Yasno
+    private static readonly short[] DtekGroups = Enumerable.Range(1, 12)
+        .Select(g => OutageGroup.ComputeId(Dtek, g, 1)!.Value)
+        .ToArray();
 
     private static Dictionary<short, bool> Yasno(int emergencyCount) =>
         DtekGroups.Select((g, i) => (g, i < emergencyCount)).ToDictionary(x => x.g, x => x.Item2);

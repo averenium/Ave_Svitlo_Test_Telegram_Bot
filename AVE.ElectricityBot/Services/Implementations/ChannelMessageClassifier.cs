@@ -49,12 +49,34 @@ public static class ChannelMessageClassifier
     public const int DtekDsoId = 301;
     public const int CekDsoId = 303;
 
-    private static readonly string[] AllGroups =
-        ["1.1", "1.2", "2.1", "2.2", "3.1", "3.2", "4.1", "4.2", "5.1", "5.2", "6.1", "6.2"];
+    // Найбільший номер групи: ДТЕК з листопада 2026 має 18 груп, ЦЕК — 6
+    private const int MaxGroupNumber = 18;
 
-    // Група X.Y: 1-6 і підгрупа 1-2. Відсікаємо час і дати: 14.30, 5.10, 15.11, 1.12, 05.1
-    private const string GroupPattern = @"(?<![\d.:])([1-6]\.[12])(?!\d|[.:]\d)";
+    /// <summary>Усі групи в порядку для розгортання діапазонів («з 1.1 по 18.1»)</summary>
+    private static readonly string[] AllGroups = Enumerable.Range(1, MaxGroupNumber)
+        .SelectMany(g => new[] { $"{g}.1", $"{g}.2" })
+        .ToArray();
+
+    // Група X.Y: 1-18 і підгрупа 1-2. Відсікаємо час і дати: 14.30, 5.10, 15.11, 1.12, 05.1, 10.11, 11.20,
+    // а також числа поза діапазоном груп: 19.1, 21.1
+    private const string GroupPattern = @"(?<![\d.:])((?:1[0-8]|[1-9])\.[12])(?!\d|[.:]\d)";
     private static readonly Regex GroupRegex = new(GroupPattern, RegexOptions.Compiled);
+
+    /// <summary>
+    /// До цієї дати діє правило «по старому»: ДТЕК перейшов з 1.1–6.2 на 1.1–18.1, канали ще пишуть стару
+    /// нумерацію, а відповідності старих груп новим немає. Пост з групою і позначкою старої нумерації
+    /// («ДТЕК 5.1 по старому», «стара група 1.2») не пересилаємо нікому. Після дати правило вимикається.
+    /// </summary>
+    public static readonly DateTime OldGroupNotationRuleUntilUtc = new(2026, 12, 27, 0, 0, 0, DateTimeKind.Utc);
+
+    private static readonly Regex OldGroupNotationRegex = new(
+        @"по\s*[-–]?\s*старому|по\s+старій|за\s+старою|" +
+        @"стар(?:а|і|ий|ою|ої|ій|их|ими|ого|ому)\s+(?:нумерац|схем|груп|черг|графік|розподіл)|" +
+        @"\(\s*стар\w*\s*\)|" +
+        // «5.1 стара», «стара 1.2» — позначка поруч із групою
+        @"(?:1[0-8]|[1-9])\.[12]\W{0,15}стар(?:а|і|ий|ою|ої|ій|их|ими|ого|ому)\b|" +
+        @"\bстар(?:а|і|ий|ою|ої|ій|их|ими|ого|ому)\W{0,15}(?:1[0-8]|[1-9])\.[12]",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private static readonly Regex KeycapDigitRegex = new("([0-9])️?⃣", RegexOptions.Compiled);
 
@@ -69,7 +91,7 @@ public static class ChannelMessageClassifier
         @"гривню на підтримку|підтримати наш|донат",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    // Діапазон груп: 1.1-6.2, 1.1 – 3.2, з 1.1 по 6.2
+    // Діапазон груп: 1.1-6.2, 1.1 – 3.2, з 1.1 по 18.1
     private static readonly Regex GroupRangeRegex = new(
         GroupPattern + @"\s*(?:-|–|—|по)\s*" + GroupPattern, RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
@@ -321,13 +343,27 @@ public static class ChannelMessageClassifier
     /// DSO, яких стосується загальноміський пост. Екстрені вводяться й скасовуються для всієї області,
     /// тож якщо провайдер не названий явно (або лише вгаданий за формулюванням) — обидва
     /// </summary>
+    /// <summary>
+    /// Пост з групою і позначкою старої нумерації, опублікований до <see cref="OldGroupNotationRuleUntilUtc"/>
+    /// </summary>
+    internal static bool IsOldGroupNotation(string text, DateTime publishedUtc) =>
+        publishedUtc < OldGroupNotationRuleUntilUtc &&
+        OldGroupNotationRegex.IsMatch(text) &&
+        GroupRegex.IsMatch(KeycapDigitRegex.Replace(text, "$1"));
+
     public static IReadOnlyList<int> GetEmergencyDsoIds(ChannelMessageInfo info) =>
         info.DsoIds.Count == 0 || info.IsProviderInferred ? [DtekDsoId, CekDsoId] : info.DsoIds.ToList();
 
-    public static ChannelMessageInfo Parse(string? text)
+    /// <param name="text">Текст поста</param>
+    /// <param name="publishedUtc">Час публікації — для тимчасового правила «по старому»; null — зараз</param>
+    public static ChannelMessageInfo Parse(string? text, DateTime? publishedUtc = null)
     {
         // Реклама та пости про інше місто області («Павлоград: графік ЦЕК на завтра», «М.Тернівка | група 2.2…») — нікому
         if (string.IsNullOrWhiteSpace(text) || AdvertRegex.IsMatch(text) || IsOtherCityPost(text))
+            return new ChannelMessageInfo([], [], false, false);
+
+        // Група за старою нумерацією ДТЕК («5.1 по старому») — відповідність новим групам невідома, тож нікому
+        if (IsOldGroupNotation(text, publishedUtc ?? DateTime.UtcNow))
             return new ChannelMessageInfo([], [], false, false);
 
         // Емодзі-цифри «1️⃣.1️⃣ черга» -> «1.1 черга»

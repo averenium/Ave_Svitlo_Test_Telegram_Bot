@@ -1,3 +1,4 @@
+using AVE.ElectricityBot.Data.Entities;
 using AVE.ElectricityBot.Services.Interfaces;
 using Telegram.Bot.Types.ReplyMarkups;
 
@@ -35,60 +36,12 @@ public class KeyboardService : IKeyboardService
         });
     }
 
-    public InlineKeyboardMarkup GetGroupSelectionMenu()
-    {
-        var buttons = new List<InlineKeyboardButton[]>();
-
-        // Рядки з групами 1-6
-        for (int group = 1; group <= 6; group++)
-        {
-            buttons.Add(new[]
-            {
-                InlineKeyboardButton.WithCallbackData($"Група {group}.1", $"other_{group}_1"),
-                InlineKeyboardButton.WithCallbackData($"Група {group}.2", $"other_{group}_2"),
-                InlineKeyboardButton.WithCallbackData($"Обидві {group}", $"other_{group}_both")
-            });
-        }
-
-        // Кнопка повернення
-        buttons.Add(new[]
-        {
-            InlineKeyboardButton.WithCallbackData("« Назад", "cmd_main")
-        });
-
-        return new InlineKeyboardMarkup(buttons);
-    }
-
     public InlineKeyboardMarkup GetBackToMainMenu()
     {
         return new InlineKeyboardMarkup(new[]
         {
             InlineKeyboardButton.WithCallbackData("◀️ Головне меню", "cmd_main")
         });
-    }
-
-    public InlineKeyboardMarkup GetMyGroupSelectionMenu()
-    {
-        var buttons = new List<InlineKeyboardButton[]>();
-
-        // Групи 1-6, підгрупи 1-2
-        for (int group = 1; group <= 6; group++)
-        {
-            var row = new List<InlineKeyboardButton>
-            {
-                InlineKeyboardButton.WithCallbackData($"{group}.1", $"setgroup_{group}.1"),
-                InlineKeyboardButton.WithCallbackData($"{group}.2", $"setgroup_{group}.2")
-            };
-            buttons.Add(row.ToArray());
-        }
-
-        // Кнопка "Назад"
-        buttons.Add(new[]
-        {
-            InlineKeyboardButton.WithCallbackData("◀️ Головне меню", "cmd_main")
-        });
-
-        return new InlineKeyboardMarkup(buttons);
     }
 
     public InlineKeyboardMarkup GetDsoSelectionMenu()
@@ -129,22 +82,77 @@ public class KeyboardService : IKeyboardService
         });
     }
 
-    public InlineKeyboardMarkup GetGroupSelectionMenuForDso(int dsoId)
-    {
-        var buttons = new List<InlineKeyboardButton[]>();
+    private const int SingleGroupButtonsPerRow = 3;
 
-        // Групи 1-6, підгрупи 1-2
-        for (int group = 1; group <= 6; group++)
+    /// <summary>
+    /// Групи провайдера для меню: з актуального розкладу Yasno, а якщо його немає — за відомою схемою
+    /// (ДТЕК з листопада 2026 — 1.1–18.1 без підгруп .2, ЦЕК — 1.1–6.2). Відсортовані за номером групи.
+    /// </summary>
+    internal static List<(int Group, int Subgroup)> GroupsFor(int dsoId, IEnumerable<string>? groupKeys)
+    {
+        var live = (groupKeys ?? [])
+            .Select(key => key.Split('.'))
+            .Where(p => p.Length == 2 && int.TryParse(p[0], out var g) && g > 0 && int.TryParse(p[1], out var s) && s > 0)
+            .Select(p => (Group: int.Parse(p[0]), Subgroup: int.Parse(p[1])))
+            .Distinct()
+            .OrderBy(g => g.Group).ThenBy(g => g.Subgroup)
+            .ToList();
+        if (live.Count > 0)
+            return live;
+
+        return dsoId == OutageGroup.DtekDsoId
+            ? Enumerable.Range(1, OutageGroup.MaxDtekGroup).Select(g => (g, 1)).ToList()
+            : Enumerable.Range(1, OutageGroup.MaxCekGroup).SelectMany(g => new[] { (g, 1), (g, 2) }).ToList();
+    }
+
+    /// <summary>
+    /// Рядки кнопок: група з підгрупами — окремим рядком (плюс <paramref name="bothButton"/>, якщо задано),
+    /// групи з однією підгрупою — по три в ряд, щоб 18 груп ДТЕК не розтягували меню
+    /// </summary>
+    private static List<InlineKeyboardButton[]> GroupRows(
+        List<(int Group, int Subgroup)> groups,
+        Func<int, int, InlineKeyboardButton> button,
+        Func<int, InlineKeyboardButton>? bothButton)
+    {
+        var rows = new List<InlineKeyboardButton[]>();
+        var singles = new List<InlineKeyboardButton>();
+
+        void FlushSingles()
         {
-            var row = new List<InlineKeyboardButton>
-            {
-                InlineKeyboardButton.WithCallbackData($"{group}.1", $"setgroup_{dsoId}_{group}.1"),
-                InlineKeyboardButton.WithCallbackData($"{group}.2", $"setgroup_{dsoId}_{group}.2")
-            };
-            buttons.Add(row.ToArray());
+            if (singles.Count == 0) return;
+            rows.Add(singles.ToArray());
+            singles.Clear();
         }
 
-        // Кнопка "Назад"
+        foreach (var byGroup in groups.GroupBy(g => g.Group))
+        {
+            var subgroups = byGroup.ToList();
+            if (subgroups.Count == 1)
+            {
+                singles.Add(button(byGroup.Key, subgroups[0].Subgroup));
+                if (singles.Count == SingleGroupButtonsPerRow)
+                    FlushSingles();
+                continue;
+            }
+
+            FlushSingles();
+            var row = subgroups.Select(s => button(byGroup.Key, s.Subgroup)).ToList();
+            if (bothButton != null)
+                row.Add(bothButton(byGroup.Key));
+            rows.Add(row.ToArray());
+        }
+
+        FlushSingles();
+        return rows;
+    }
+
+    public InlineKeyboardMarkup GetGroupSelectionMenuForDso(int dsoId, IEnumerable<string>? groupKeys = null)
+    {
+        var buttons = GroupRows(
+            GroupsFor(dsoId, groupKeys),
+            (g, s) => InlineKeyboardButton.WithCallbackData($"{g}.{s}", $"setgroup_{dsoId}_{g}.{s}"),
+            bothButton: null);
+
         buttons.Add(new[]
         {
             InlineKeyboardButton.WithCallbackData("◀️ Змінити провайдера", "mygroup")
@@ -153,22 +161,13 @@ public class KeyboardService : IKeyboardService
         return new InlineKeyboardMarkup(buttons);
     }
 
-    public InlineKeyboardMarkup GetGroupSelectionMenuForOther(int dsoId)
+    public InlineKeyboardMarkup GetGroupSelectionMenuForOther(int dsoId, IEnumerable<string>? groupKeys = null)
     {
-        var buttons = new List<InlineKeyboardButton[]>();
+        var buttons = GroupRows(
+            GroupsFor(dsoId, groupKeys),
+            (g, s) => InlineKeyboardButton.WithCallbackData($"Група {g}.{s}", $"other_{dsoId}_{g}_{s}"),
+            g => InlineKeyboardButton.WithCallbackData($"Обидві {g}", $"other_{dsoId}_{g}_both"));
 
-        // Рядки з групами 1-6
-        for (int group = 1; group <= 6; group++)
-        {
-            buttons.Add(new[]
-            {
-                InlineKeyboardButton.WithCallbackData($"Група {group}.1", $"other_{dsoId}_{group}_1"),
-                InlineKeyboardButton.WithCallbackData($"Група {group}.2", $"other_{dsoId}_{group}_2"),
-                InlineKeyboardButton.WithCallbackData($"Обидві {group}", $"other_{dsoId}_{group}_both")
-            });
-        }
-
-        // Кнопка повернення
         buttons.Add(new[]
         {
             InlineKeyboardButton.WithCallbackData("◀️ Змінити провайдера", "cmd_other")

@@ -189,7 +189,7 @@ public class TelegramMessageService : BackgroundService
                     "start" or "menu" => _keyboardService.GetMainMenu(),
                     "status" or "today" or "tomorrow" or "group" => _keyboardService.GetBackToMainMenu(),
                     "schedule" => _keyboardService.GetScheduleMenu(),
-                    "other" when messageText.Split(' ').Length == 1 => _keyboardService.GetGroupSelectionMenu(),
+                    "other" when messageText.Split(' ').Length == 1 => _keyboardService.GetDsoSelectionMenuForOther(),
                     "other" => _keyboardService.GetBackToMainMenu(),
                     "help" => _keyboardService.GetMainMenu(),
                     _ => _keyboardService.GetMainMenu()

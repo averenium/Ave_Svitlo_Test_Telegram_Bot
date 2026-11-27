@@ -219,7 +219,10 @@ public class ChannelScraperService : IChannelScraperService
             }
 
             // Парсимо повідомлення: провайдери, групи з прив'язкою до секції провайдера, тематика
-            var info = ChannelMessageClassifier.Parse(cleanText);
+            // Час публікації потрібен для тимчасового правила «по старому» (стара нумерація груп ДТЕК)
+            var info = ChannelMessageClassifier.Parse(
+                cleanText,
+                message.PublishedAt == default ? null : message.PublishedAt.ToUniversalTime());
 
             if (!info.IsRelevant)
             {

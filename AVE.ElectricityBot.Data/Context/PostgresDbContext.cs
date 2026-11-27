@@ -27,7 +27,7 @@ public class PostgresDbContext : DbContext
     public DbSet<LightPointStatusChange> LightPointStatusChanges { get; set; }
 
     /// <summary>
-    /// Довідник груп відключень (1.1–6.2 для ДТЕК і ЦЕК)
+    /// Довідник груп відключень (ДТЕК 1.1–18.2, ЦЕК 1.1–6.2)
     /// </summary>
     public DbSet<OutageGroup> OutageGroups { get; set; }
 

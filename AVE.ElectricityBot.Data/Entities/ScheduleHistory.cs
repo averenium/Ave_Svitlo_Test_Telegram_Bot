@@ -57,9 +57,10 @@ public class ScheduleHistory
     public string SlotsJson { get; set; } = string.Empty;
 
     /// <summary>
-    /// Група відключень з DSO у назві (наприклад: "5.1 (ДТЕК)")
+    /// Група відключень з DSO у назві (наприклад: "5.1 (ДТЕК)").
+    /// 20 символів: з 18 групами ДТЕК «10.1 (ДТЕК)» вже не вміщується в 10
     /// </summary>
-    [MaxLength(10)]
+    [MaxLength(20)]
     public string GroupName { get; set; } = string.Empty;
 
     /// <summary>

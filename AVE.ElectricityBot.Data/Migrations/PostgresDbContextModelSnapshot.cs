@@ -548,6 +548,198 @@ namespace AVE.ElectricityBot.Data.Migrations
                         },
                         new
                         {
+                            Id = (short)30171,
+                            DsoId = 301,
+                            GroupNo = (short)7,
+                            Name = "7.1",
+                            Subgroup = (short)1
+                        },
+                        new
+                        {
+                            Id = (short)30172,
+                            DsoId = 301,
+                            GroupNo = (short)7,
+                            Name = "7.2",
+                            Subgroup = (short)2
+                        },
+                        new
+                        {
+                            Id = (short)30181,
+                            DsoId = 301,
+                            GroupNo = (short)8,
+                            Name = "8.1",
+                            Subgroup = (short)1
+                        },
+                        new
+                        {
+                            Id = (short)30182,
+                            DsoId = 301,
+                            GroupNo = (short)8,
+                            Name = "8.2",
+                            Subgroup = (short)2
+                        },
+                        new
+                        {
+                            Id = (short)30191,
+                            DsoId = 301,
+                            GroupNo = (short)9,
+                            Name = "9.1",
+                            Subgroup = (short)1
+                        },
+                        new
+                        {
+                            Id = (short)30192,
+                            DsoId = 301,
+                            GroupNo = (short)9,
+                            Name = "9.2",
+                            Subgroup = (short)2
+                        },
+                        new
+                        {
+                            Id = (short)30201,
+                            DsoId = 301,
+                            GroupNo = (short)10,
+                            Name = "10.1",
+                            Subgroup = (short)1
+                        },
+                        new
+                        {
+                            Id = (short)30202,
+                            DsoId = 301,
+                            GroupNo = (short)10,
+                            Name = "10.2",
+                            Subgroup = (short)2
+                        },
+                        new
+                        {
+                            Id = (short)30211,
+                            DsoId = 301,
+                            GroupNo = (short)11,
+                            Name = "11.1",
+                            Subgroup = (short)1
+                        },
+                        new
+                        {
+                            Id = (short)30212,
+                            DsoId = 301,
+                            GroupNo = (short)11,
+                            Name = "11.2",
+                            Subgroup = (short)2
+                        },
+                        new
+                        {
+                            Id = (short)30221,
+                            DsoId = 301,
+                            GroupNo = (short)12,
+                            Name = "12.1",
+                            Subgroup = (short)1
+                        },
+                        new
+                        {
+                            Id = (short)30222,
+                            DsoId = 301,
+                            GroupNo = (short)12,
+                            Name = "12.2",
+                            Subgroup = (short)2
+                        },
+                        new
+                        {
+                            Id = (short)30231,
+                            DsoId = 301,
+                            GroupNo = (short)13,
+                            Name = "13.1",
+                            Subgroup = (short)1
+                        },
+                        new
+                        {
+                            Id = (short)30232,
+                            DsoId = 301,
+                            GroupNo = (short)13,
+                            Name = "13.2",
+                            Subgroup = (short)2
+                        },
+                        new
+                        {
+                            Id = (short)30241,
+                            DsoId = 301,
+                            GroupNo = (short)14,
+                            Name = "14.1",
+                            Subgroup = (short)1
+                        },
+                        new
+                        {
+                            Id = (short)30242,
+                            DsoId = 301,
+                            GroupNo = (short)14,
+                            Name = "14.2",
+                            Subgroup = (short)2
+                        },
+                        new
+                        {
+                            Id = (short)30251,
+                            DsoId = 301,
+                            GroupNo = (short)15,
+                            Name = "15.1",
+                            Subgroup = (short)1
+                        },
+                        new
+                        {
+                            Id = (short)30252,
+                            DsoId = 301,
+                            GroupNo = (short)15,
+                            Name = "15.2",
+                            Subgroup = (short)2
+                        },
+                        new
+                        {
+                            Id = (short)30261,
+                            DsoId = 301,
+                            GroupNo = (short)16,
+                            Name = "16.1",
+                            Subgroup = (short)1
+                        },
+                        new
+                        {
+                            Id = (short)30262,
+                            DsoId = 301,
+                            GroupNo = (short)16,
+                            Name = "16.2",
+                            Subgroup = (short)2
+                        },
+                        new
+                        {
+                            Id = (short)30271,
+                            DsoId = 301,
+                            GroupNo = (short)17,
+                            Name = "17.1",
+                            Subgroup = (short)1
+                        },
+                        new
+                        {
+                            Id = (short)30272,
+                            DsoId = 301,
+                            GroupNo = (short)17,
+                            Name = "17.2",
+                            Subgroup = (short)2
+                        },
+                        new
+                        {
+                            Id = (short)30281,
+                            DsoId = 301,
+                            GroupNo = (short)18,
+                            Name = "18.1",
+                            Subgroup = (short)1
+                        },
+                        new
+                        {
+                            Id = (short)30282,
+                            DsoId = 301,
+                            GroupNo = (short)18,
+                            Name = "18.2",
+                            Subgroup = (short)2
+                        },
+                        new
+                        {
                             Id = (short)30311,
                             DsoId = 303,
                             GroupNo = (short)1,
@@ -660,8 +852,8 @@ namespace AVE.ElectricityBot.Data.Migrations
 
                     b.Property<string>("GroupName")
                         .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("group_name");
 
                     b.Property<int>("OutagePeriods")

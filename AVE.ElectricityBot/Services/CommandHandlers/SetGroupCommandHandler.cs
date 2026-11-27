@@ -1,5 +1,6 @@
 using AVE.ElectricityBot.Configuration;
 using AVE.ElectricityBot.Data.Abstractions;
+using AVE.ElectricityBot.Data.Entities;
 using AVE.ElectricityBot.Services.Interfaces;
 using AVE.ElectricityBot.YasnoApi;
 using Microsoft.Extensions.Options;
@@ -51,9 +52,9 @@ public class SetGroupCommandHandler : BaseCommandHandler
         {
             return "? <b>Невірний формат групи!</b>\n\n" +
                    "Група має бути у форматі <b>X.Y</b>, де:\n" +
-                   "• X - номер групи (1-6)\n" +
+                   $"• X - номер групи (ДТЕК: 1-{OutageGroup.MaxDtekGroup}, ЦЕК: 1-{OutageGroup.MaxCekGroup})\n" +
                    "• Y - підгрупа (1-2)\n\n" +
-                   "Приклади: <code>1.1</code>, <code>5.2</code>, <code>3.1</code>";
+                   "Приклади: <code>1.1</code>, <code>12.1</code>, <code>5.2</code>";
         }
 
         try
@@ -80,13 +81,14 @@ public class SetGroupCommandHandler : BaseCommandHandler
 
     private static bool IsValidGroupFormat(string group)
     {
-        // Формат: X.Y де X = 1-6, Y = 1-2
+        // Формат: X.Y де X = 1-18 (ДТЕК з листопада 2026; ЦЕК — до 6), Y = 1-2.
+        // Провайдер тут невідомий, тож межа — найбільша серед провайдерів
         var parts = group.Split('.');
-        
+
         if (parts.Length != 2)
             return false;
 
-        if (!int.TryParse(parts[0], out var groupNum) || groupNum < 1 || groupNum > 6)
+        if (!int.TryParse(parts[0], out var groupNum) || groupNum < 1 || groupNum > OutageGroup.MaxDtekGroup)
             return false;
 
         if (!int.TryParse(parts[1], out var subgroup) || subgroup < 1 || subgroup > 2)

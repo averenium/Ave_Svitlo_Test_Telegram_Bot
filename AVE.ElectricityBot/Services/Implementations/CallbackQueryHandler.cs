@@ -131,8 +131,8 @@ public class CallbackQueryHandler : ICallbackQueryHandler
             {
                 return ("📍 <b>ВСТАНОВІТЬ ВАШУ ГРУПУ</b>\n\n" +
                         "Для отримання інформації про відключення спочатку оберіть вашу групу.\n\n" +
-                        "Виберіть групу відключень для вашої адреси:", 
-                        _keyboardService.GetMyGroupSelectionMenu());
+                        "Оберіть провайдера, а потім групу відключень для вашої адреси:",
+                        _keyboardService.GetDsoSelectionMenu());
             }
         }
 
@@ -179,7 +179,7 @@ public class CallbackQueryHandler : ICallbackQueryHandler
         var parts = callbackData.Split('_');
         if (parts.Length < 3)
         {
-            return ("❌ Невірний формат вибору групи", _keyboardService.GetGroupSelectionMenu());
+            return ("❌ Невірний формат вибору групи", _keyboardService.GetDsoSelectionMenuForOther());
         }
 
         int dsoId;
@@ -365,40 +365,39 @@ public class CallbackQueryHandler : ICallbackQueryHandler
         }
     }
 
-    private Task<(string response, InlineKeyboardMarkup? keyboard)> HandleSelectDsoCallbackAsync(
+    private async Task<(string response, InlineKeyboardMarkup? keyboard)> HandleSelectDsoCallbackAsync(
         string callbackData,
         CancellationToken cancellationToken)
     {
         // Формат: selectdso_301 або selectdso_other_301
         var parts = callbackData["selectdso_".Length..].Split('_');
-        
+
         bool isForOther = parts.Length > 1 && parts[0] == "other";
         var dsoIdStr = isForOther ? parts[1] : parts[0];
-        
+
         if (!int.TryParse(dsoIdStr, out var dsoId))
         {
-            return Task.FromResult<(string, InlineKeyboardMarkup?)>(
-                ("❌ Невірний формат DSO", _keyboardService.GetMainMenu()));
+            return ("❌ Невірний формат DSO", _keyboardService.GetMainMenu());
         }
 
         var dsoName = dsoId == 301 ? "ДТЕК" : "ЦЕК";
-        
+
+        // Групи — з актуального розкладу провайдера (ДТЕК з листопада 2026 має 18 груп); без кешу — відома схема
+        var outages = await _cacheService.GetPlannedOutagesAsync(dsoId, cancellationToken);
+        var groupKeys = outages?.Groups.Keys;
+
         if (isForOther)
         {
             // Для перегляду інших груп
-            return Task.FromResult<(string, InlineKeyboardMarkup?)>(
-                ($"🔍 <b>Провайдер: {dsoName}</b>\n\n" +
-                 "Оберіть групу для перегляду розкладу:",
-                 _keyboardService.GetGroupSelectionMenuForOther(dsoId)));
+            return ($"🔍 <b>Провайдер: {dsoName}</b>\n\n" +
+                    "Оберіть групу для перегляду розкладу:",
+                    _keyboardService.GetGroupSelectionMenuForOther(dsoId, groupKeys));
         }
-        else
-        {
-            // Для встановлення своєї групи
-            return Task.FromResult<(string, InlineKeyboardMarkup?)>(
-                ($"⚡ <b>Провайдер: {dsoName}</b>\n\n" +
-                 "Тепер оберіть вашу групу відключень:",
-                 _keyboardService.GetGroupSelectionMenuForDso(dsoId)));
-        }
+
+        // Для встановлення своєї групи
+        return ($"⚡ <b>Провайдер: {dsoName}</b>\n\n" +
+                "Тепер оберіть вашу групу відключень:",
+                _keyboardService.GetGroupSelectionMenuForDso(dsoId, groupKeys));
     }
 
     private async Task<(string response, InlineKeyboardMarkup? keyboard)> HandleMyGroupCallbackAsync(
