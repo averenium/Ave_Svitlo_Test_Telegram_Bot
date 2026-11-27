@@ -31,6 +31,17 @@ public class PostgresDbContext : DbContext
     /// </summary>
     public DbSet<OutageGroup> OutageGroups { get; set; }
 
+    /// <summary>
+    /// Екстрені відключення (місто або група) та їхні джерела
+    /// </summary>
+    public DbSet<OutageEvent> OutageEvents { get; set; }
+    public DbSet<OutageEventSource> OutageEventSources { get; set; }
+
+    /// <summary>
+    /// Ручні правки точок моніторингу
+    /// </summary>
+    public DbSet<LightPointOverride> LightPointOverrides { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -45,6 +56,12 @@ public class PostgresDbContext : DbContext
             .HasOne<OutageGroup>().WithMany().HasForeignKey(p => p.GroupId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<LightPointStatusChange>()
             .HasOne<OutageGroup>().WithMany().HasForeignKey(c => c.GroupId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<OutageEvent>()
+            .HasOne<OutageGroup>().WithMany().HasForeignKey(e => e.GroupId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<OutageEvent>()
+            .HasMany(e => e.Sources).WithOne().HasForeignKey(s => s.EventId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<LightPointOverride>()
+            .HasOne<OutageGroup>().WithMany().HasForeignKey(o => o.GroupId).OnDelete(DeleteBehavior.Restrict);
 
         // Налаштування BotUser owned entities як JSON (для автоматичного відстеження змін)
         modelBuilder.Entity<BotUser>(entity =>

@@ -25,6 +25,22 @@ public sealed record ChannelMessageInfo(
 }
 
 /// <summary>
+/// Що повідомляє загальноміський пост про екстрені відключення
+/// </summary>
+public enum EmergencyAnnouncement
+{
+    /// <summary>
+    /// Введені / діють / нагадування, що діють
+    /// </summary>
+    Started,
+
+    /// <summary>
+    /// Скасовані / завершені / повертаємося до графіків
+    /// </summary>
+    Ended,
+}
+
+/// <summary>
 /// Розбір повідомлень з каналів (@dnipro_svet, @ddnepr_vse): провайдер, групи, тематика.
 /// Не має залежностей, щоб його можна було перевіряти окремо.
 /// </summary>
@@ -264,6 +280,49 @@ public static class ChannelMessageClassifier
         var line = text[start..end];
         return ReferenceLineRegex.IsMatch(line) && !GroupRegex.IsMatch(line);
     }
+
+    // Кінець екстрених: явне скасування або «завершено/припинено» саме про екстрені, повернення до графіків.
+    // «Припинено подачу електроенергії» без прив'язки до екстрених — не кінець
+    private static readonly Regex EmergencyEndRegex = new(
+        @"скасова|відмінен|відмінил|" +
+        @"екстрен\w*(?:\s+[^\s,.;:!?]+){0,2}?\s+(?:завершен|припинен)|(?:завершен|припинен)\w*\s+екстрен|" +
+        @"повертаєм\w*\s+до\s+(?:графік|гпв)|повернул\w*\s+до\s+(?:графік|гпв)|графік\w*\s+знову\s+діют|знову\s+діют\w*\s+графік",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    // Явне введення екстрених («введено екстрені», «екстрені введені»): має пріоритет над «графіки скасовано».
+    // «Екстрені відключення, введені зранку, скасовано» — кома розриває зв'язку, тож це кінець
+    private static readonly Regex EmergencyStrongStartRegex = new(
+        @"(?:введен|запроваджен|застосован|почал|вводят)\w*\s+екстрен|екстрен\w*\s+(?:відключ\w*\s+)?(?:введен|запроваджен|застосован)",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Загальноміський пост про екстрені відключення: початок чи кінець. null — пост не такий
+    /// (не про екстрені, про окремі адреси, інше місто тощо; див. <see cref="ChannelMessageInfo.IsCityAlert"/>)
+    /// </summary>
+    public static EmergencyAnnouncement? GetEmergencyAnnouncement(string? text) =>
+        text is null ? null : GetEmergencyAnnouncement(text, Parse(text));
+
+    /// <summary>
+    /// Те саме, якщо пост уже розібрано через <see cref="Parse"/>
+    /// </summary>
+    public static EmergencyAnnouncement? GetEmergencyAnnouncement(string text, ChannelMessageInfo info)
+    {
+        // Пост із групами («Екстрені до 01:00 по групі 1.2, вул. …») — не про все місто
+        if (!info.IsCityAlert || info.Groups.Count > 0)
+            return null;
+
+        text = KeycapDigitRegex.Replace(text, "$1");
+        if (EmergencyStrongStartRegex.IsMatch(text))
+            return EmergencyAnnouncement.Started;
+        return EmergencyEndRegex.IsMatch(text) ? EmergencyAnnouncement.Ended : EmergencyAnnouncement.Started;
+    }
+
+    /// <summary>
+    /// DSO, яких стосується загальноміський пост. Екстрені вводяться й скасовуються для всієї області,
+    /// тож якщо провайдер не названий явно (або лише вгаданий за формулюванням) — обидва
+    /// </summary>
+    public static IReadOnlyList<int> GetEmergencyDsoIds(ChannelMessageInfo info) =>
+        info.DsoIds.Count == 0 || info.IsProviderInferred ? [DtekDsoId, CekDsoId] : info.DsoIds.ToList();
 
     public static ChannelMessageInfo Parse(string? text)
     {

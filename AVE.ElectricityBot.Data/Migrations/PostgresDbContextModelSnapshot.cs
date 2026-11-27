@@ -234,6 +234,39 @@ namespace AVE.ElectricityBot.Data.Migrations
                     b.ToTable("light_points", (string)null);
                 });
 
+            modelBuilder.Entity("AVE.ElectricityBot.Data.Entities.LightPointOverride", b =>
+                {
+                    b.Property<string>("ChannelId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("channel_id");
+
+                    b.Property<short?>("GroupId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("group_id");
+
+                    b.Property<bool>("Hidden")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hidden");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("ChannelId")
+                        .HasName("pk_light_point_overrides");
+
+                    b.HasIndex("GroupId")
+                        .HasDatabaseName("ix_light_point_overrides_group_id");
+
+                    b.ToTable("light_point_overrides", (string)null);
+                });
+
             modelBuilder.Entity("AVE.ElectricityBot.Data.Entities.LightPointStatusChange", b =>
                 {
                     b.Property<long>("Id")
@@ -280,6 +313,107 @@ namespace AVE.ElectricityBot.Data.Migrations
                         .HasDatabaseName("ix_light_point_status_changes_group_id_status_since");
 
                     b.ToTable("light_point_status_changes", (string)null);
+                });
+
+            modelBuilder.Entity("AVE.ElectricityBot.Data.Entities.OutageEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Confidence")
+                        .HasColumnType("integer")
+                        .HasColumnName("confidence");
+
+                    b.Property<int>("DsoId")
+                        .HasColumnType("integer")
+                        .HasColumnName("dso_id");
+
+                    b.Property<int>("EndReason")
+                        .HasColumnType("integer")
+                        .HasColumnName("end_reason");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<short?>("GroupId")
+                        .HasColumnType("smallint")
+                        .HasColumnName("group_id");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_outage_events");
+
+                    b.HasIndex("GroupId")
+                        .HasDatabaseName("ix_outage_events_group_id");
+
+                    b.HasIndex(new[] { "DsoId", "EndedAt" }, "ix_outage_events_dso_ended")
+                        .HasDatabaseName("ix_outage_events_dso_id_ended_at");
+
+                    b.HasIndex(new[] { "StartedAt" }, "ix_outage_events_started_at")
+                        .HasDatabaseName("ix_outage_events_started_at");
+
+                    b.ToTable("outage_events", (string)null);
+                });
+
+            modelBuilder.Entity("AVE.ElectricityBot.Data.Entities.OutageEventSource", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Channel")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("channel");
+
+                    b.Property<DateTime>("DetectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("detected_at");
+
+                    b.Property<long>("EventId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("event_id");
+
+                    b.Property<string>("Excerpt")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("excerpt");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<long?>("MessageId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("message_id");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("integer")
+                        .HasColumnName("source");
+
+                    b.HasKey("Id")
+                        .HasName("pk_outage_event_sources");
+
+                    b.HasIndex(new[] { "EventId", "Source", "Kind" }, "ix_outage_event_sources_event_source_kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_outage_event_sources_event_id_source_kind");
+
+                    b.ToTable("outage_event_sources", (string)null);
                 });
 
             modelBuilder.Entity("AVE.ElectricityBot.Data.Entities.OutageGroup", b =>
@@ -648,6 +782,15 @@ namespace AVE.ElectricityBot.Data.Migrations
                         .HasConstraintName("fk_light_points_outage_groups_group_id");
                 });
 
+            modelBuilder.Entity("AVE.ElectricityBot.Data.Entities.LightPointOverride", b =>
+                {
+                    b.HasOne("AVE.ElectricityBot.Data.Entities.OutageGroup", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_light_point_overrides_outage_groups_group_id");
+                });
+
             modelBuilder.Entity("AVE.ElectricityBot.Data.Entities.LightPointStatusChange", b =>
                 {
                     b.HasOne("AVE.ElectricityBot.Data.Entities.OutageGroup", null)
@@ -657,6 +800,25 @@ namespace AVE.ElectricityBot.Data.Migrations
                         .HasConstraintName("fk_light_point_status_changes_outage_groups_group_id");
                 });
 
+            modelBuilder.Entity("AVE.ElectricityBot.Data.Entities.OutageEvent", b =>
+                {
+                    b.HasOne("AVE.ElectricityBot.Data.Entities.OutageGroup", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_outage_events_outage_groups_group_id");
+                });
+
+            modelBuilder.Entity("AVE.ElectricityBot.Data.Entities.OutageEventSource", b =>
+                {
+                    b.HasOne("AVE.ElectricityBot.Data.Entities.OutageEvent", null)
+                        .WithMany("Sources")
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_outage_event_sources_outage_events_event_id");
+                });
+
             modelBuilder.Entity("AVE.ElectricityBot.Data.Entities.ScheduleHistory", b =>
                 {
                     b.HasOne("AVE.ElectricityBot.Data.Entities.OutageGroup", null)
@@ -664,6 +826,11 @@ namespace AVE.ElectricityBot.Data.Migrations
                         .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_schedule_history_outage_groups_group_id");
+                });
+
+            modelBuilder.Entity("AVE.ElectricityBot.Data.Entities.OutageEvent", b =>
+                {
+                    b.Navigation("Sources");
                 });
 #pragma warning restore 612, 618
         }

@@ -21,6 +21,7 @@ public class ChannelScraperService : IChannelScraperService
     private readonly ITelegramBotClient _botClient;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<ChannelScraperService> _logger;
+    private readonly IOutageEventService _outageEvents;
 
     // Кеш оброблених повідомлень (в пам'яті), ключ — "канал:id" (ID у різних каналах можуть збігатися)
     private static readonly ConcurrentDictionary<string, DateTime> _processedMessages = new();
@@ -48,8 +49,10 @@ public class ChannelScraperService : IChannelScraperService
         ITelegramChannelScraper scraper,
         ITelegramBotClient botClient,
         IServiceScopeFactory scopeFactory,
-        ILogger<ChannelScraperService> logger)
+        ILogger<ChannelScraperService> logger,
+        IOutageEventService outageEvents)
     {
+        _outageEvents = outageEvents;
         _scraper = scraper;
         _botClient = botClient;
         _scopeFactory = scopeFactory;
@@ -228,9 +231,13 @@ public class ChannelScraperService : IChannelScraperService
                 return;
             }
 
+            var publishedUtc = message.PublishedAt == default ? DateTime.UtcNow : message.PublishedAt.ToUniversalTime();
+
+            // Загальноміський пост про введення/скасування екстрених — подія для дашборда (помилки логуються всередині)
+            await _outageEvents.ApplyChannelPostAsync(cleanText, info, channelUsername, message.MessageId, publishedUtc, cancellationToken);
+
             // Той самий графік уже пересилали з іншим підписом (копія з іншого каналу або «Дублюємо…»)
             var scheduleFingerprint = ChannelMessageClassifier.GetScheduleFingerprint(cleanText);
-            var publishedUtc = message.PublishedAt == default ? DateTime.UtcNow : message.PublishedAt.ToUniversalTime();
             var sameScheduleKey = FindSameSchedule(scheduleFingerprint, publishedUtc);
             if (sameScheduleKey != null)
             {

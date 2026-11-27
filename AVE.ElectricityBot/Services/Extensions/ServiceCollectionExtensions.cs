@@ -23,6 +23,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<INotificationService, NotificationService>();
         services.AddSingleton<IChannelScraperService, ChannelScraperService>();
         services.AddSingleton<ILightPointCollectorService, LightPointCollectorService>();
+        services.AddSingleton<IOutageEventService, OutageEventService>();
         services.AddHttpClient(LightPointCollectorService.HttpClientName, client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(30);

@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ave-svitlo-dashboard
+  namespace: ave-svitlo
+  labels:
+    app: ave-svitlo-dashboard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ave-svitlo-dashboard
+  template:
+    metadata:
+      labels:
+        app: ave-svitlo-dashboard
+    spec:
+      containers:
+      - name: ave-svitlo-dashboard
+        image: evgenles/ave-svitlo-dashboard:0.4
+        ports:
+        - containerPort: 8080
+        resources:
+          requests:
+            memory: "16Mi"
+            cpu: "10m"
+          limits:
+            memory: "64Mi"
+            cpu: "200m"
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ave-svitlo-dashboard-service
+  namespace: ave-svitlo
+spec:
+  selector:
+    app: ave-svitlo-dashboard
+  ports:
+  - port: 80
+    targetPort: 8080

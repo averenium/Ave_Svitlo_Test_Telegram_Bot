@@ -1,0 +1,40 @@
+# Статичний SPA + проксі /api/dashboard/ на сервіс бота в кластері.
+# Сайт і API для браузера — один origin, тож CORS не потрібен; назовні виставлено лише read-only API дашборда.
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+
+    # Шаблон: entrypoint образу nginx підставляє змінні середовища (лише визначені, тож $host тощо лишаються).
+    # NGINX_LOCAL_RESOLVERS — DNS із /etc/resolv.conf (NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1), BOT_UPSTREAM — адреса бота.
+    # resolver + змінна — щоб nginx стартував, навіть якщо сервіс бота ще не готовий
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=30s ipv6=off;
+    set $bot_upstream ${BOT_UPSTREAM};
+
+    location /api/dashboard/ {
+        proxy_pass $bot_upstream;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 30s;
+    }
+
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    location = /healthz {
+        access_log off;
+        return 200 "ok";
+    }
+
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri $uri/ /index.html;
+    }
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+}

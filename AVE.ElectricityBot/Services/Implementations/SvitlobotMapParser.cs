@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using AVE.ElectricityBot.Data.Entities;
+using AVE.ElectricityBot.Services.Dashboard;
 
 namespace AVE.ElectricityBot.Services.Implementations;
 
@@ -44,8 +45,6 @@ public static partial class SvitlobotMapParser
     [
         "d.M.yyyy H:mm", "d.M.yyyy H:mm:ss", "d.M.yyyy, H:mm:ss", "yyyy-M-d H:mm", "yyyy-M-d H:mm:ss",
     ];
-
-    private static readonly TimeZoneInfo KyivTimeZone = FindKyivTimeZone();
 
     [GeneratedRegex(@"(?<![\d.])(\d{1,2}\.\d{1,2})(?![\d.])")]
     private static partial Regex GroupRegex();
@@ -141,7 +140,7 @@ public static partial class SvitlobotMapParser
         if (DateTime.TryParseExact(value, LocalTimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var local)
             || DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out local))
         {
-            return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), KyivTimeZone);
+            return KyivTime.ToUtc(local);
         }
 
         return null;
@@ -220,16 +219,5 @@ public static partial class SvitlobotMapParser
     {
         var trimmed = value.Trim();
         return trimmed.Length == 0 || trimmed == "-" ? null : trimmed;
-    }
-
-    private static TimeZoneInfo FindKyivTimeZone()
-    {
-        foreach (var id in new[] { "Europe/Kyiv", "Europe/Kiev", "FLE Standard Time" })
-        {
-            if (TimeZoneInfo.TryFindSystemTimeZoneById(id, out var tz))
-                return tz;
-        }
-
-        return TimeZoneInfo.Utc;
     }
 }

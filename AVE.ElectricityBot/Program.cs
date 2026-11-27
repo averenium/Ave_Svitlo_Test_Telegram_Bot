@@ -10,6 +10,8 @@ using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using AVE.ElectricityBot.Data.Context;
 using AVE.ElectricityBot.Data.Services;
+using AVE.ElectricityBot.Controllers;
+using AVE.ElectricityBot.Services.Dashboard;
 using Microsoft.EntityFrameworkCore;
 
 // Налаштування кодування для консолі (для правильного відображення емодзі в логах)
@@ -68,6 +70,17 @@ builder.Services.AddOpenTelemetry()
         // Prometheus exporter
         .AddPrometheusExporter());
 
+// Read-only API дашборда «план проти факту»
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<DashboardQueryService>();
+builder.Services.AddCors(options => options.AddPolicy(DashboardCors.PolicyName, policy =>
+{
+    var origins = builder.Configuration.GetSection("Dashboard:AllowedOrigins").Get<string[]>() ?? [];
+    if (origins.Length > 0)
+        policy.WithOrigins(origins).WithMethods("GET");
+}));
+
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -84,6 +97,8 @@ app.MapHealthChecks("/health");
 
 // Prometheus metrics endpoint
 app.MapPrometheusScrapingEndpoint();
+
+app.UseCors();
 
 app.UseAuthorization();
 

@@ -74,6 +74,11 @@ public class OutageGroup
     }
 
     /// <summary>
+    /// Розібрати id назад на DSO і назву групи ("5.1")
+    /// </summary>
+    public static (int DsoId, string Name) Decode(short id) => (id / 100, $"{id % 100 / 10}.{id % 10}");
+
+    /// <summary>
     /// Вміст довідника: усі групи 1.1–6.2 для ДТЕК і ЦЕК
     /// </summary>
     public static IEnumerable<OutageGroup> Seed()

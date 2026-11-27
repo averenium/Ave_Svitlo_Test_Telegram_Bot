@@ -39,11 +39,14 @@ public class LightPointCollectorService : ILightPointCollectorService
         var (body, observedAt) = await DownloadAsync(config.SourceUrl, cancellationToken);
 
         var points = SvitlobotMapParser.Parse(body);
-        var cityPoints = points.Where(p => SvitlobotMapParser.IsInCity(p, config.City)).ToList();
 
         // Окремий короткоживучий контекст: зареєстрований PostgresDbContext — singleton,
         // і паралельне використання з іншими сервісами бота небезпечне
         await using var db = new PostgresDbContext(_dbOptions);
+
+        var overrides = await db.LightPointOverrides.AsNoTracking()
+            .ToDictionaryAsync(o => o.ChannelId, StringComparer.OrdinalIgnoreCase, cancellationToken);
+        var cityPoints = ApplyOverrides(points.Where(p => SvitlobotMapParser.IsInCity(p, config.City)), overrides);
 
         var existing = await db.LightPoints.ToListAsync(cancellationToken);
         var merge = Merge(existing, cityPoints, observedAt, DateTime.UtcNow);
@@ -68,6 +71,38 @@ public class LightPointCollectorService : ILightPointCollectorService
         _logger.LogInformation(
             "💡 Точки світла: у фіді {Feed}, {City}: {CityPoints}, нових {New}, змін стану {Changes}",
             result.FeedPoints, config.City, result.CityPoints, result.NewPoints, result.StatusChanges);
+        return result;
+    }
+
+    /// <summary>
+    /// Накласти ручні правки (light_point_overrides): приховані точки відкидаються, задана група замінює групу з фіду
+    /// </summary>
+    internal static List<SvitlobotPoint> ApplyOverrides(
+        IEnumerable<SvitlobotPoint> points, IReadOnlyDictionary<string, LightPointOverride> overrides)
+    {
+        var result = new List<SvitlobotPoint>();
+        foreach (var point in points)
+        {
+            if (!overrides.TryGetValue(point.ChannelId, out var o))
+            {
+                result.Add(point);
+                continue;
+            }
+
+            if (o.Hidden)
+                continue;
+
+            if (o.GroupId is { } groupId)
+            {
+                var (dsoId, name) = OutageGroup.Decode(groupId);
+                result.Add(point with { GroupName = name, DsoId = dsoId });
+            }
+            else
+            {
+                result.Add(point);
+            }
+        }
+
         return result;
     }
 

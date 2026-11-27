@@ -1,0 +1,27 @@
+# Окремий хост для сайту. /api/dashboard/ nginx сайту сам проксує на сервіс бота в кластері,
+# тож ingress бота не змінюється, а сайт і API для браузера — один origin.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ave-svitlo-dashboard-ingress
+  namespace: ave-svitlo
+  labels:
+    app: ave-svitlo-dashboard
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
+spec:
+  tls:
+  - hosts:
+    - ${DASHBOARD_HOST}  # Замінити при deploy
+  rules:
+  - host: ${DASHBOARD_HOST}  # Замінити при deploy
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: ave-svitlo-dashboard-service
+            port:
+              number: 80

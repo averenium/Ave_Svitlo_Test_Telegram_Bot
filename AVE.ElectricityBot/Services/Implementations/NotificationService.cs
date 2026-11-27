@@ -22,6 +22,7 @@ public class NotificationService : INotificationService
     private readonly IMessageFormatterService _messageFormatter;
     private readonly IKeyboardService _keyboardService;
     private readonly IBotDataService _dataService;
+    private readonly IOutageEventService _outageEvents;
 
     // Стан для відстеження змін (по групах)
     private readonly Dictionary<string, GroupNotificationState> _groupStates = new();
@@ -32,8 +33,10 @@ public class NotificationService : INotificationService
         IScheduleCacheService cacheService,
         IMessageFormatterService messageFormatter,
         IKeyboardService keyboardService,
-        IBotDataService dataService)
+        IBotDataService dataService,
+        IOutageEventService outageEvents)
     {
+        _outageEvents = outageEvents;
         _logger = logger;
         _botClient = botClient;
         _cacheService = cacheService;
@@ -53,6 +56,9 @@ public class NotificationService : INotificationService
     {
         // Історія розкладу для всіх груп обох DSO — незалежно від того, чи є на групу підписники
         await SaveHourlyScheduleHistoryAsync(cancellationToken);
+
+        // Статус EmergencyShutdowns у Yasno -> події екстрених відключень для дашборда
+        await ReportYasnoEmergencyAsync(cancellationToken);
 
         try
         {
@@ -463,6 +469,40 @@ public class NotificationService : INotificationService
     }
 
     private static readonly int[] HistoryDsoIds = [301, 303];
+
+    private async Task ReportYasnoEmergencyAsync(CancellationToken cancellationToken)
+    {
+        foreach (var dsoId in HistoryDsoIds)
+        {
+            try
+            {
+                var allOutages = await _cacheService.GetPlannedOutagesAsync(dsoId, cancellationToken);
+                if (allOutages == null)
+                    continue;
+
+                await _outageEvents.ApplyYasnoStateAsync(dsoId, GetEmergencyByGroup(allOutages, dsoId), cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Помилка при перевірці екстрених відключень у Yasno DSO={DsoId}", dsoId);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Для кожної групи довідника — чи стоїть на сьогодні статус EmergencyShutdowns
+    /// </summary>
+    internal static Dictionary<short, bool> GetEmergencyByGroup(PlannedOutagesResponse allOutages, int dsoId)
+    {
+        var result = new Dictionary<short, bool>();
+        foreach (var (key, schedule) in allOutages.Groups)
+        {
+            if (OutageGroup.ComputeId(dsoId, key) is { } groupId)
+                result[groupId] = schedule.Today.Status == OutageScheduleStatus.EmergencyShutdowns;
+        }
+
+        return result;
+    }
 
     /// <summary>
     /// Раз на годину зберегти розклад (сьогодні й завтра) для кожної групи кожного DSO.

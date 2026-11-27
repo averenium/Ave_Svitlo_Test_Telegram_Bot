@@ -15,3 +15,4 @@ app/ingress.yaml
 
 # VS Code workspace settings (SQLTools DB connections with credentials)
 .vscode/
+dashboard/ingress.yaml
